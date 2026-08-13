@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HoopsLab — measure what the camera can see</title>
+<meta name="description" content="Basketball shooting analysis from ordinary video. We measure what your camera can see, we tell you what it can't, and we show you whether you're changing.">
+<meta property="og:title" content="HoopsLab">
+<meta property="og:description" content="Basketball shooting analysis that refuses to report what your camera cannot see.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hoopslab.github.io/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23ff7a33' stroke-width='5'%3E%3Ccircle cx='32' cy='32' r='26'/%3E%3Cpath d='M6 32H23M41 32H58M32 6V23M32 41V58'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='5' fill='%23ff7a33'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"Anton";src:url("fonts/Anton-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"Barlow";src:url("fonts/Barlow-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"Barlow";src:url("fonts/Barlow-Medium.ttf") format("truetype");font-weight:500;font-display:swap}
+@font-face{font-family:"Barlow";src:url("fonts/Barlow-Bold.ttf") format("truetype");font-weight:700;font-display:swap}
+@font-face{font-family:"Barlow SemiCondensed";src:url("fonts/BarlowSemiCondensed-SemiBold.ttf") format("truetype");font-weight:600;font-display:swap}
+
+/* Dark-first, three-state theming (see HoopsLab/brand). */
+:root{
+  --font-display:"Anton","Arial Narrow",system-ui,sans-serif;
+  --font-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-label:"Barlow SemiCondensed","Barlow",system-ui,sans-serif;
+  color-scheme:dark;
+  --page:#0a0c12; --surface:rgba(26,29,40,.72); --surface-solid:#191c27;
+  --ink:#f4f5f9; --ink-2:#c0c4d2; --muted:#8b90a3;
+  --grid:rgba(255,255,255,.07); --border:rgba(255,255,255,.09);
+  --accent:#ff7a33; --accent-2:#40e0d0;
+  --good:#17b34a; --critical:#e04545;
+  --glow-1:rgba(232,119,46,.10); --glow-2:rgba(64,224,208,.06);
+  --shadow:0 14px 40px rgba(0,0,0,.45);
+}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){
+  color-scheme:light;
+  --page:#f6f5f1; --surface:rgba(255,255,255,.82); --surface-solid:#fff;
+  --ink:#12141c; --ink-2:#464b5c; --muted:#7d8194;
+  --grid:rgba(18,20,28,.08); --border:rgba(18,20,28,.10);
+  --accent:#e8641e; --accent-2:#0aa295;
+  --glow-1:rgba(232,119,46,.10); --glow-2:rgba(27,175,122,.06);
+  --shadow:0 12px 32px rgba(30,34,48,.10);
+}}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --page:#f6f5f1; --surface:rgba(255,255,255,.82); --surface-solid:#fff;
+  --ink:#12141c; --ink-2:#464b5c; --muted:#7d8194;
+  --grid:rgba(18,20,28,.08); --border:rgba(18,20,28,.10);
+  --accent:#e8641e; --accent-2:#0aa295;
+  --glow-1:rgba(232,119,46,.10); --glow-2:rgba(27,175,122,.06);
+  --shadow:0 12px 32px rgba(30,34,48,.10);
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--page);color:var(--ink);
+  font-family:var(--font-body);font-size:17px;line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+  background-image:
+    radial-gradient(60rem 40rem at 15% -10%,var(--glow-1),transparent 60%),
+    radial-gradient(50rem 35rem at 90% 5%,var(--glow-2),transparent 60%);
+  background-repeat:no-repeat;
+}
+.wrap{max-width:1000px;margin:0 auto;padding:0 24px}
+h1,h2,h3{font-family:var(--font-display);font-weight:400;letter-spacing:.01em;line-height:1.06;margin:0}
+.eyebrow{font-family:var(--font-label);font-weight:600;text-transform:uppercase;
+  letter-spacing:.07em;font-size:13px;color:var(--accent)}
+
+header{padding:26px 0;border-bottom:1px solid var(--border)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
+.brand svg{width:34px;height:34px;flex:none}
+.brand b{font-family:var(--font-display);font-size:23px;letter-spacing:.02em}
+.navlinks{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.navlinks a{color:var(--ink-2);text-decoration:none;font-size:15px}
+.navlinks a:hover{color:var(--accent)}
+#theme{background:none;border:1px solid var(--border);color:var(--ink-2);
+  border-radius:999px;width:34px;height:34px;cursor:pointer;font-size:15px;line-height:1}
+#theme:hover{border-color:var(--accent);color:var(--accent)}
+
+.hero{padding:88px 0 64px}
+.hero h1{font-size:clamp(42px,7.2vw,86px);text-transform:uppercase}
+.hero h1 .q{color:var(--accent)}
+.hero p.lede{font-size:clamp(18px,2.2vw,21px);color:var(--ink-2);max-width:62ch;margin:26px 0 0}
+.status{display:inline-flex;align-items:center;gap:9px;margin-top:34px;padding:7px 15px;
+  border:1px solid var(--border);border-radius:999px;background:var(--surface);
+  font-size:14px;color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
+
+section{padding:62px 0;border-top:1px solid var(--border)}
+section h2{font-size:clamp(27px,3.6vw,38px);text-transform:uppercase;margin-bottom:10px}
+section .sub{color:var(--muted);max-width:64ch;margin:0 0 34px}
+
+.tiers{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(255px,1fr))}
+.tier{background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  padding:22px;box-shadow:var(--shadow)}
+.tier h3{font-size:20px;text-transform:uppercase;margin-bottom:9px}
+.tier p{margin:0;color:var(--ink-2);font-size:15.5px}
+.tier .tag{font-family:var(--font-label);font-weight:600;text-transform:uppercase;
+  letter-spacing:.06em;font-size:11.5px;padding:3px 9px;border-radius:999px;display:inline-block;margin-bottom:12px}
+.t-yes .tag{background:rgba(23,179,74,.14);color:var(--good)}
+.t-mid .tag{background:rgba(250,178,25,.15);color:#c98700}
+.t-no .tag{background:rgba(224,69,69,.14);color:var(--critical)}
+:root:not([data-theme="light"]) .t-mid .tag{color:#fab219}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .t-mid .tag{color:#fab219}}
+
+.readout{background:var(--surface-solid);border:1px solid var(--border);border-radius:14px;
+  padding:22px 24px;font-variant-numeric:tabular-nums;overflow-x:auto;box-shadow:var(--shadow)}
+.readout table{border-collapse:collapse;width:100%;min-width:300px;font-size:15.5px}
+.readout td{padding:7px 0}
+.readout td.m{color:var(--ink-2)}
+.readout td.v{text-align:right;font-weight:600}
+.readout td.f{width:26px;color:var(--muted)}
+.readout tr.warn td.f,.readout tr.warn td.v{color:#e0a545}
+.readout tr.ref td{color:var(--muted)}
+.readout tr.ref td.v{font-weight:400;font-style:italic}
+.legend{color:var(--muted);font-size:13.5px;margin-top:16px;border-top:1px solid var(--grid);padding-top:14px}
+
+.two{display:grid;gap:34px;grid-template-columns:1fr 1fr;align-items:start}
+@media (max-width:760px){.two{grid-template-columns:1fr}}
+.two p{color:var(--ink-2);margin:0 0 15px}
+.two strong{color:var(--ink)}
+
+footer{border-top:1px solid var(--border);padding:34px 0 54px;color:var(--muted);font-size:14.5px}
+@media (max-width:520px){
+  .navlinks{gap:14px;font-size:14px}
+  .hero{padding:56px 0 46px}
+  section{padding:46px 0}
+}
+footer a{color:var(--ink-2)}
+.foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="/">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-width="4">
+          <circle cx="32" cy="32" r="26"/>
+          <path d="M6 32 H23"/><path d="M41 32 H58"/>
+          <path d="M32 6 V23"/><path d="M32 41 V58"/>
+          <path d="M13.6 13.6 C21.5 23 21.5 41 13.6 50.4"/>
+          <path d="M50.4 13.6 C42.5 23 42.5 41 50.4 50.4"/>
+        </g>
+        <circle cx="32" cy="32" r="4.5" fill="var(--accent)"/>
+      </svg>
+      <b>HOOPSLAB</b>
+    </a>
+    <nav class="navlinks">
+      <a href="#approach">Approach</a>
+      <a href="#refusals">Refusals</a>
+      <a href="https://github.com/HoopsLab" rel="noopener">GitHub</a>
+      <button id="theme" title="Switch theme" aria-label="Switch theme">◐</button>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="hero">
+    <p class="eyebrow">Basketball shooting analysis</p>
+    <h1>Measure what the<br>camera <span class="q">can see.</span></h1>
+    <p class="lede">
+      Point a phone at a shooter. We extract the pose, break every attempt into
+      phases, time the mechanics, and track how they change across weeks of
+      sessions — and we tell you, explicitly, which of those numbers your
+      camera angle cannot support.
+    </p>
+    <span class="status"><span class="dot"></span>In development · not yet publicly available</span>
+  </div>
+
+  <section id="approach">
+    <p class="eyebrow">The approach</p>
+    <h2>Not every metric survives a phone</h2>
+    <p class="sub">
+      Every measurement from a single camera is a flat projection of a body
+      moving in three dimensions. Some measurements survive that projection
+      intact. Some survive it only as trends. Some do not survive it at all.
+      Sorting them honestly is the whole product.
+    </p>
+    <div class="tiers">
+      <div class="tier t-yes">
+        <span class="tag">Trustworthy</span>
+        <h3>Durations</h3>
+        <p>Release time, load time, airtime, follow-through hold. A second is a
+        second wherever the camera stands, so these hold up from any angle and
+        carry real reference points.</p>
+      </div>
+      <div class="tier t-mid">
+        <span class="tag">Trends only</span>
+        <h3>Ratios</h3>
+        <p>Base width, knee flexion, elbow alignment, release height —
+        normalised by the shooter's own proportions. Meaningful as change over
+        time for one shooter filmed the same way; not comparable between setups.</p>
+      </div>
+      <div class="tier t-no">
+        <span class="tag">Refused</span>
+        <h3>Projected angles</h3>
+        <p>Release angle from front-on footage. The ball travels mostly in
+        depth, so the angle you can see collapses toward zero. We report that it
+        is unmeasurable rather than reporting a number.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="refusals">
+    <p class="eyebrow">Why it matters</p>
+    <h2>A missing number beats a wrong one</h2>
+    <div class="two">
+      <div>
+        <p>Most video tools print a value for every metric, every time. It looks
+        thorough. It means that when the tracker loses the ball behind a hand,
+        or the pose estimate collapses for a few frames, <strong>you get a
+        confident number produced by a failure.</strong></p>
+        <p>A 0.04-second release, for instance, is one frame at 25fps — the
+        signature of segmentation breaking, not of a quick shooter. Without
+        physical floors, software congratulates that user for out-releasing
+        Curry.</p>
+        <p>So readings are checked against what a human body can actually do
+        <em>before</em> they are graded, and anything outside those limits comes
+        back flagged. <strong>It is visible, it is explained, and it never
+        touches a score.</strong></p>
+      </div>
+      <div>
+        <div class="readout" role="img" aria-label="Example analysis readout showing flagged and refused metrics">
+          <table>
+            <tr><td class="f"></td><td class="m">Load time</td><td class="v">0.19 s</td></tr>
+            <tr><td class="f"></td><td class="m">Airtime</td><td class="v">0.41 s</td></tr>
+            <tr class="warn"><td class="f">!</td><td class="m">Release time</td><td class="v">0.68 s</td></tr>
+            <tr><td class="f"></td><td class="m">Release height</td><td class="v">1.42 × torso</td></tr>
+            <tr class="ref"><td class="f">?</td><td class="m">Release angle</td><td class="v">not measurable</td></tr>
+          </table>
+          <div class="legend">
+            <b>!</b> outside the reference band &nbsp;·&nbsp;
+            <b>?</b> your camera cannot support this reading
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <p class="eyebrow">What we're building</p>
+    <h2>An engine, and somewhere to read it</h2>
+    <div class="two">
+      <div>
+        <p><strong>The engine.</strong> Pose extraction, shot phase segmentation,
+        per-shot mechanics and timing, and the guards that decide what may be
+        reported at all. It runs locally — your footage does not need to go
+        anywhere.</p>
+      </div>
+      <div>
+        <p><strong>The dashboard.</strong> Drop in a video and read the shot
+        back: the skeleton and ball drawn over your own film, each timing metric
+        appearing at the moment that defines it, and a series view showing
+        whether you are actually changing.</p>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  <div class="wrap foot">
+    <span>HoopsLab — measure what the camera can see</span>
+    <span><a href="https://github.com/HoopsLab" rel="noopener">GitHub</a></span>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var btn=document.getElementById("theme");
+  btn.addEventListener("click",function(){
+    var cur=document.documentElement.dataset.theme ||
+      (matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+    document.documentElement.dataset.theme = cur==="dark" ? "light" : "dark";
+  });
+})();
+</script>
+</body>
+</html>
